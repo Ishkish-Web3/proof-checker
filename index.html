@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proof Checker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="core.js"></script>
+<script src="ai.js"></script>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#12151d;--mut:#667085;--bd:#e2e5ed;--ok:#12a150;--warn:#d98a00;--risk:#d92d20;--acc:#5b4bff;--acc2:#00c2ff;--accbg:#eeecff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d13;--card:#161923;--tx:#eef0f6;--mut:#98a1b5;--bd:#272c3b;--ok:#3ccf7a;--warn:#f0b43a;--risk:#ff6b5e;--acc:#8b7fff;--acc2:#35d0ff;--accbg:#221f3f}}
+:root[data-theme="dark"]{--bg:#0b0d13;--card:#161923;--tx:#eef0f6;--mut:#98a1b5;--bd:#272c3b;--ok:#3ccf7a;--warn:#f0b43a;--risk:#ff6b5e;--acc:#8b7fff;--acc2:#35d0ff;--accbg:#221f3f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--bd)}
+.logo{font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:inline-block;animation:spin 8s linear infinite}
+nav{display:flex;gap:4px}
+nav a{padding:6px 11px;border-radius:99px;color:var(--mut);text-decoration:none;font-size:14px;cursor:pointer}
+nav a.on{background:var(--accbg);color:var(--acc);font-weight:600}
+.w{max-width:600px;margin:0 auto;padding:16px}
+.page{display:none}.page.on{display:block;animation:up .45s ease both}
+.banner{font-size:12px;color:var(--mut);background:var(--accbg);border-radius:10px;padding:8px 10px;margin-bottom:14px}
+.hero{position:relative;overflow:hidden;border-radius:20px;padding:34px 20px;background:var(--card);border:1px solid var(--bd);text-align:center}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero>*:not(canvas){position:relative}
+h1{font-size:30px;line-height:1.15;margin:0 0 10px;letter-spacing:-.5px}
+h1 span{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:19px;margin:26px 0 10px}
+.sub{color:var(--mut);margin:0 auto 18px;max-width:420px}
+.btn{display:inline-block;padding:12px 18px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font:600 15px inherit;cursor:pointer;margin:4px;transition:transform .15s}
+.btn:active{transform:scale(.96)}
+.btn.g{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stats div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 6px;text-align:center;color:var(--mut);font-size:12px}
+.stats b{display:block;font-size:26px;color:var(--tx)}
+.feed .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bd);font-size:13px;animation:slide .5s ease both}
+.feed .row:first-child{border-top:0}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;animation:pulse 1.4s infinite}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.risk{background:var(--risk)}
+.t{font-weight:600}.d{color:var(--mut);font-size:13px}
+.tg{background:var(--bg);border-radius:14px;padding:12px;min-height:150px}
+.bub{max-width:88%;padding:8px 11px;border-radius:12px;margin:6px 0;font-size:13px;animation:up .4s ease both}
+.bub.me{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:3px}
+.bub.bot{background:var(--card);border:1px solid var(--bd);border-bottom-left-radius:3px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+input[type=text]{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:14px ui-monospace,Menlo,monospace}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12px;padding:6px 10px;border-radius:99px;border:1px solid var(--bd);background:var(--bg);color:var(--mut);cursor:pointer}
+.err{color:var(--risk);font-size:13px;margin-top:8px}
+.hide{display:none!important}
+.ov{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);display:flex;align-items:center;justify-content:center;padding:20px}
+.ov .box{width:100%;max-width:360px;text-align:center}
+.radar{width:120px;height:120px;border-radius:50%;margin:0 auto 18px;border:2px solid var(--acc);position:relative;background:radial-gradient(circle,transparent 30%,var(--accbg) 31%,transparent 32%,transparent 60%,var(--accbg) 61%,transparent 62%)}
+.radar::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 70%,var(--acc2));animation:spin 1.1s linear infinite}
+.steps{text-align:left;font-size:14px}
+.steps div{padding:5px 0;color:var(--mut);opacity:.4;transition:.3s}
+.steps div.on{opacity:1;color:var(--tx)}
+.steps div.done::before{content:"✓ ";color:var(--ok)}
+.steps div:not(.done)::before{content:"· "}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);font-weight:700}
+.donutw{display:flex;align-items:center;gap:16px;margin:12px 0}
+.donut{width:104px;height:104px;transform:rotate(-90deg);flex:none}
+.donut circle{fill:none;stroke-width:12;transition:stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)}
+.leg div{font-size:13px;color:var(--mut)}.leg b{color:var(--tx)}
+details{border-top:1px solid var(--bd);padding:10px 0;animation:up .5s ease both}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none}
+summary::-webkit-details-marker{display:none}
+.ev{margin:8px 0 0 20px;font:12px ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;word-break:break-all;color:var(--mut)}
+.hash{font:12px ui-monospace,Menlo,monospace;word-break:break-all;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;margin:8px 0;min-height:52px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 button{flex:1;min-width:120px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+.res{margin-top:10px;font-weight:600;font-size:14px}
+.step{display:flex;gap:12px;padding:10px 0}.step b{width:28px;height:28px;border-radius:50%;background:var(--accbg);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
+.wl .row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px;cursor:pointer}
+.wl .row:first-child{border-top:0}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;padding:12px 16px;border-radius:99px;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font:600 14px inherit;box-shadow:0 6px 20px rgba(91,75,255,.4);cursor:pointer;animation:float 3s ease-in-out infinite}
+.chat{position:fixed;left:0;right:0;bottom:0;z-index:35;max-width:600px;margin:0 auto;height:72%;background:var(--card);border:1px solid var(--bd);border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px);animation:up .3s ease both}
+.chat .top{display:flex;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--bd);font-weight:700}
+.chat .ai-controls{display:flex;align-items:center;gap:8px;min-width:0}
+.chat .ai-controls label{font-size:12px;color:var(--mut);font-weight:500}
+.chat .ai-controls select{max-width:145px;padding:6px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.chat .ai-note{padding:7px 14px 0;color:var(--mut);font-size:11px}
+.msgs{flex:1;overflow-y:auto;padding:12px 14px}
+.chat form,.chat .in{display:flex;gap:8px;padding:10px 14px}
+.chat .in input{flex:1;font-family:inherit}
+.xbtn{background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
+.foot{font-size:11px;color:var(--mut);text-align:center;margin:20px 0 90px}
+.splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;transition:opacity .5s,transform .5s;cursor:pointer}
+.splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+.splash .lg{width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,var(--acc),var(--acc2));animation:pop 1.2s ease both,spin 6s linear infinite;margin-bottom:18px}
+.splash .nm{font-size:24px;font-weight:800;letter-spacing:-.4px}
+.splash .hs{font:12px ui-monospace,Menlo,monospace;color:var(--mut);margin-top:16px;max-width:300px;word-break:break-all;min-height:34px}
+.splash .bar{width:200px;height:4px;border-radius:4px;background:var(--bd);margin-top:16px;overflow:hidden}
+.splash .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));animation:fill 1.9s ease-out both}
+.splash .sk{font-size:11px;color:var(--mut);margin-top:14px;opacity:.7}
+.dr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.dr:first-of-type{border-top:0}
+.swr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--bd);font-size:13px}
+.swr button{padding:6px 12px;border-radius:99px;border:1px solid var(--acc);background:var(--card);color:var(--acc);font:600 12px inherit;cursor:pointer}
+.swr button.on{background:var(--acc);color:#fff}
+.tl{cursor:pointer;transition:transform .15s}.tl:active{transform:scale(.98)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cmp .ttl{grid-column:1/-1;font-weight:600;margin-top:10px;font-size:13px}
+.cmp .cl{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:12px;color:var(--mut)}
+.cmp .cl .dot{display:inline-block;margin-right:6px}
+.cmp .hd{font-weight:700;color:var(--tx);text-align:center}
+.auth{max-width:590px;margin:0 auto;padding:22px 0 70px}
+.auth-mode header{display:none}
+.auth-mode .w{padding-top:0}
+.auth .brand{text-align:center;margin:12px 0 26px}
+.auth-logo{width:72px;height:72px;margin:0 auto 18px;border-radius:22px;background:linear-gradient(135deg,#7b82ff,#39c7ff);display:grid;place-items:center;box-shadow:0 12px 34px rgba(91,75,255,.22);transform:rotate(8deg)}
+.auth-logo svg{transform:rotate(-8deg)}
+.auth h1{font-size:38px;margin:0 0 8px}
+.auth .sub{font-size:18px;color:#8ea3ff}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0 30px}
+.auth-tabs a{padding:15px;border-radius:15px;text-align:center;text-decoration:none;color:#8992aa;background:#151b28;border:1px solid #242d3d;font-weight:700}
+.auth-tabs a.on{background:linear-gradient(135deg,#7b82ff,#43bdff);color:#fff;border-color:transparent}
+.auth form{display:grid;gap:18px}
+.auth label{display:grid;gap:8px;color:#9da9bf;font-weight:600}
+.auth input{width:100%;padding:16px 18px;border:1px solid #283246;border-radius:14px;background:#101622;color:#eef0f6;font:16px inherit}
+.auth input::placeholder{color:#64718a}
+.auth input:focus{outline:none;border-color:#6e78ff;box-shadow:0 0 0 3px rgba(110,120,255,.14)}
+.auth .btn{width:100%;margin:8px 0 0;padding:16px;border-radius:15px;font-size:18px}
+.auth-divider{text-align:center;color:#6d778d;margin:22px 0 16px;position:relative}
+.auth-divider::before,.auth-divider::after{content:"";position:absolute;top:50%;width:35%;height:1px;background:#273246}
+.auth-divider::before{left:0}.auth-divider::after{right:0}
+.auth-secondary{width:100%;padding:15px;border-radius:14px;border:1px solid #283246;background:#101622;color:#e9edf7;font:700 16px inherit;cursor:pointer}
+.auth-secondary span{color:#45cfff;margin-right:8px}
+.auth-note{text-align:center;color:#8994aa;margin:18px 0 0}
+.auth-note a{color:#80a7ff;text-decoration:none}
+.auth-msg{min-height:22px;color:#ff6b5e;text-align:center;font-size:14px}
+.profile-hero{text-align:center;padding:26px 18px}
+.avatar{width:86px;height:86px;border-radius:28px;margin:0 auto 14px;background:linear-gradient(135deg,#7b82ff,#43bdff);display:grid;place-items:center;color:#fff;font-size:34px;font-weight:800}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.profile-hero h1{font-size:28px;margin:0}
+.profile-hero .d{margin-top:6px}
+.profile-list{display:grid;gap:10px;margin-top:14px}
+.profile-item{display:flex;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--bd)}
+.profile-item:first-child{border-top:0}
+.profile-item span:last-child{color:var(--mut);text-align:right;word-break:break-all}
+.profile-actions{display:grid;gap:10px;margin-top:16px}
+.profile-actions .btn{width:100%;margin:0}
+@keyframes pop{from{transform:scale(.3) rotate(-90deg);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes fill{from{width:0}to{width:100%}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes slide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.3;transform:scale(1.4)}}
+@keyframes float{50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><div class="lg"></div><div class="nm">Proof Checker</div><div class="hs" id="sh"></div><div class="bar"><i></i></div><div class="sk">Tap to skip</div></div>
+<header>
+  <div class="logo" onclick="location.hash='home'"><i></i>Proof Checker</div>
+  <nav><a data-p="home">Home</a><a data-p="scanner">Scan</a><a data-p="tools">Tools</a><a data-p="profile" id="accountNav">Account</a></nav>
+</header>
+
+<div class="w">
+<!-- SIGN IN -->
+<section class="page auth" id="p-signin">
+  <div class="brand"><div class="auth-logo"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5.1-3.4 8.8-8 10.5C7.4 19.8 4 16.1 4 11V6l8-3.5Z" stroke="#fff" stroke-width="2"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Proof Checker</h1><p class="sub">Don’t trust scores. Check the receipts.</p></div>
+  <div class="auth-tabs"><a class="on" href="#signin">Sign In</a><a href="#create-account">Create Account</a></div>
+  <form id="signInForm">
+    <label>Email Address<input id="signInEmail" type="email" placeholder="you@domain.com" autocomplete="email" required></label>
+    <label>Password<input id="signInPassword" type="password" placeholder="••••••••" autocomplete="current-password" minlength="8" maxlength="72" required></label>
+    <button class="btn" type="submit">Sign In</button>
+  </form>
+  <div class="auth-msg" id="signInMsg"></div>
+  <p class="auth-note"><a href="#forgot">Forgot your password?</a></p>
+  <p class="auth-note"><a href="#scanner">Continue without an account →</a></p>
+</section>
+
+<!-- CREATE ACCOUNT -->
+<section class="page auth" id="p-create-account">
+  <div class="brand"><div class="auth-logo"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5.1-3.4 8.8-8 10.5C7.4 19.8 4 16.1 4 11V6l8-3.5Z" stroke="#fff" stroke-width="2"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Create Account</h1><p class="sub">Save your Proof Checker profile.</p></div>
+  <div class="auth-tabs"><a href="#signin">Sign In</a><a class="on" href="#create-account">Create Account</a></div>
+  <form id="createAccountForm">
+    <label>Full Name<input id="createName" type="text" placeholder="Your name" autocomplete="name" required></label>
+    <label>Email Address<input id="createEmail" type="email" placeholder="you@domain.com" autocomplete="email" required></label>
+    <label>Password<input id="createPassword" type="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <label>Confirm Password<input id="confirmPassword" type="password" placeholder="Re-enter your password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <button class="btn" type="submit">Create Account</button>
+  </form>
+  <div class="auth-msg" id="createMsg"></div>
+  <p class="auth-note">A verification code will be sent to your email.<br><a href="#signin">Already have an account? Sign in</a></p>
+</section>
+
+<!-- VERIFY EMAIL -->
+<section class="page auth" id="p-verify">
+  <div class="brand"><div class="auth-logo"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5.1-3.4 8.8-8 10.5C7.4 19.8 4 16.1 4 11V6l8-3.5Z" stroke="#fff" stroke-width="2"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Verify your email</h1><p class="sub">Enter the six-digit code sent to <b id="verifyEmailText"></b>.</p></div>
+  <form id="verifyForm">
+    <label>Verification code<input id="verifyCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" required></label>
+    <button class="btn" type="submit">Verify Email</button>
+  </form>
+  <div class="auth-msg" id="verifyMsg"></div>
+  <button class="auth-secondary" id="resendCode" type="button">Resend code</button>
+  <div class="auth-note" id="resendTimer"></div>
+</section>
+
+<!-- PASSWORD RESET -->
+<section class="page auth" id="p-forgot">
+  <div class="brand"><div class="auth-logo"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5.1-3.4 8.8-8 10.5C7.4 19.8 4 16.1 4 11V6l8-3.5Z" stroke="#fff" stroke-width="2"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Reset password</h1><p class="sub">A reset code will be sent to your email.</p></div>
+  <form id="resetRequestForm">
+    <label>Email Address<input id="resetEmail" type="email" placeholder="you@domain.com" autocomplete="email" required></label>
+    <button class="btn" type="submit">Send reset code</button>
+  </form>
+  <div class="auth-msg" id="resetRequestMsg"></div>
+  <form id="resetPasswordForm" class="hide">
+    <label>Six-digit code<input id="resetCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" required></label>
+    <label>New password<input id="resetPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+    <button class="btn" type="submit">Update password</button>
+  </form>
+  <div class="auth-msg" id="resetPasswordMsg"></div>
+  <p class="auth-note"><a href="#signin">Back to sign in</a></p>
+</section>
+
+<!-- PROFILE -->
+<section class="page" id="p-profile">
+  <div class="card profile-hero"><div class="avatar" id="profileAvatar">PC</div><h1 id="profileName">Your Profile</h1><div class="d" id="profileEmail"></div></div>
+  <div class="card"><div class="t">Account details</div><div class="err hide" id="profileMsg"></div><div class="profile-list">
+    <div class="profile-item"><span>Member since</span><span id="profileSince"></span></div>
+    <div class="profile-item"><span>Saved scans</span><span id="profileScans">0</span></div>
+  </div></div>
+  <div class="card"><div class="t">Recent saved scans</div><div id="profileHistory" class="d">No saved scans yet.</div></div>
+  <div class="card"><div class="t">Profile settings</div><div class="profile-actions">
+    <button class="btn g" id="signOutBtn" type="button">Sign Out</button>
+  </div></div>
+</section>
+
+<!-- HOME -->
+<section class="page" id="p-home">
+  <div class="banner">Real Base and Solana provider checks. Results depend on provider availability.</div>
+  <div class="hero"><canvas id="cv"></canvas>
+    <h1>Don’t trust scores.<br><span>Check the receipts.</span></h1>
+    <p class="sub">Paste a Base or Solana token address. Get signals with evidence and a local SHA-256 fingerprint.</p>
+    <button class="btn" onclick="location.hash='scanner'">Scan an address</button>
+    <button class="btn g" onclick="location.hash='learn'">How it works</button>
+  </div>
+  <div class="stats"><div><b>2</b>chains</div><div><b>5</b>data sources</div><div><b>1</b>local fingerprint</div></div>
+</section>
+
+<!-- SCANNER -->
+<section class="page" id="p-scanner">
+  <h2 style="margin-top:6px">Scanner</h2>
+  <div class="card">
+    <input type="text" id="addr" placeholder="Paste a Base (0x…) or Solana token address" autocomplete="off" spellcheck="false">
+    <div id="err" class="err hide"></div>
+    <button class="btn" style="width:100%;margin:10px 0 0" id="scan">Scan</button>
+    <div class="chips"><span class="chip" data-a="b">Example: Base USDC</span><span class="chip" data-a="s">Example: Solana USDC</span></div>
+  </div>
+  <div class="card wl hide" id="wlc"><div class="t" style="margin-bottom:4px">Your watchlist</div><div id="wl"></div></div>
+</section>
+
+<!-- REPORT -->
+<section class="page" id="p-report">
+  <div class="banner hide" id="shb">You’re viewing a shared proof report. Tap Verify report to check its fingerprint.</div>
+  <div class="card">
+    <div class="head"><div><div class="t" id="rt"></div><div class="d" id="rs"></div></div><span class="tag" id="rc"></span></div>
+    <div class="donutw"><svg class="donut" viewBox="0 0 100 100" id="dn"></svg><div class="leg" id="leg"></div></div>
+    <div id="list"></div>
+    <div class="d" style="margin-top:8px">Tap a signal to see its evidence. Signals are not verdicts and not financial advice.</div>
+    <div class="row2" style="margin-top:10px"><button id="wlb">☆ Add to watchlist</button><button onclick="location.hash='scanner'">New scan</button></div>
+  </div>
+  <div class="card">
+    <div class="head"><div class="t">AI interpretation</div><span class="tag">Not a scanner finding</span></div>
+    <div class="d" style="margin-top:8px">AI can explain the findings below, but cannot change or replace scanner evidence.</div>
+    <button class="btn g" id="aiInterpret" type="button">Interpret scan findings</button>
+    <div class="res" id="aiReportText" aria-live="polite"></div>
+  </div>
+  <div class="card"><div class="t">🔗 Shareable proof link</div><div class="d">Anyone with this link can open the report and verify its fingerprint.</div>
+    <input type="text" id="sl" readonly style="margin-top:8px">
+    <div class="row2" style="margin-top:8px"><button id="cp">Copy link</button><button id="shr">Share</button><button id="pdf">⬇ PDF report</button></div>
+    <div class="d" id="shm" style="margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <div class="t">Proof of this report</div>
+    <div class="d">The report is hashed locally. This SHA-256 fingerprint is not an onchain anchor.</div>
+    <div class="hash" id="hash"></div>
+    <div class="d" id="anch"></div>
+    <div class="row2" style="margin-top:10px"><button id="ver">Verify report</button><button id="tam">Simulate an edit</button></div>
+    <div class="res" id="res"></div>
+  </div>
+</section>
+
+<!-- TOOLS -->
+<section class="page" id="p-tools">
+  <h2 style="margin-top:6px">Tools</h2>
+  <div class="card tl" data-g="compare"><div class="t">⚖️ Compare two coins</div><div class="d">Side-by-side signals for two addresses.</div></div>
+  <div class="card tl" data-g="learn"><div class="t">📘 How it works</div><div class="d">A plain-language guide to the checks and the proof.</div></div>
+</section>
+
+<section class="page" id="p-compare">
+  <h2 style="margin-top:6px">Compare two coins</h2>
+  <div class="card"><input type="text" id="c1" placeholder="Coin A address" autocomplete="off" spellcheck="false"><input type="text" id="c2" placeholder="Coin B address" style="margin-top:8px" autocomplete="off" spellcheck="false">
+    <div id="cerr" class="err hide"></div>
+    <button class="btn" style="width:100%;margin:10px 0 0" id="cb">Compare</button>
+    <div class="chips"><span class="chip" id="cs1">Try real examples</span></div></div>
+  <div class="card hide" id="cout"></div>
+</section>
+
+<!-- LEARN -->
+<section class="page" id="p-learn">
+  <h2 style="margin-top:6px">How it works</h2>
+  <div class="card">
+    <div class="step"><b>1</b><div><div class="t">Paste an address</div><div class="d">Base (0x…) or Solana. The chain is detected for you.</div></div></div>
+    <div class="step"><b>2</b><div><div class="t">We read the chain</div><div class="d">Contract settings, holders and liquidity are pulled from public data.</div></div></div>
+    <div class="step"><b>3</b><div><div class="t">Signals with evidence</div><div class="d">Each finding links to the raw source it came from.</div></div></div>
+    <div class="step"><b>4</b><div><div class="t">Create a local fingerprint</div><div class="d">A SHA-256 fingerprint detects edits to a shared report. It is not an onchain anchor.</div></div></div>
+  </div>
+  <h2>What the checks mean</h2>
+  <div class="card" id="gl"></div>
+  <h2>Roadmap</h2>
+  <div class="card d">The public application uses real Base and Solana provider checks. Provider availability and incomplete checks are shown honestly.</div>
+  <div class="foot">Signals only. Not financial advice.</div>
+</section>
+</div>
+<div class="ov hide" id="ov"><div class="box"><div class="radar"></div><div class="steps" id="steps"></div></div></div>
+
+<button class="fab hide" id="fab">✦ Ask AI</button>
+<div class="chat hide" id="chat">
+  <div class="top"><div class="ai-controls"><span>✦ Proof AI</span><label for="aiProvider">Provider</label><select id="aiProvider" aria-label="AI provider"><option value="groq">Groq</option><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option></select></div><button class="xbtn" id="cx" aria-label="Close AI assistant">×</button></div>
+  <div class="ai-note">AI interpretation only. Scanner findings remain authoritative.</div>
+  <div class="msgs" id="msgs"></div>
+  <div class="chips" style="padding:0 14px" id="cc"></div>
+  <div class="in"><input type="text" id="ci" placeholder="Ask about Proof Checker…"><button class="btn" style="margin:0;padding:10px 14px" id="cs">Send</button></div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var rep=null,anchored='',AI=null,hist=[],busy=false;
+var GL=[['Mint authority / function','Whether a token authority can create more tokens.'],['Ownership','Whether the owner keeps special control of a contract.'],['Honeypot and tax','Whether a provider sell simulation was blocked or taxes are elevated.'],['Upgradeable proxy','Whether contract logic can be changed.'],['Liquidity lock','Whether liquidity is locked or burned, where provider data is available.'],['Holder concentration','How much supply the largest token accounts hold.'],['Freeze authority (Solana)','Whether an authority can freeze holder accounts.'],['Contract code','Whether source code verification is reported by GoPlus.'],['Owner powers','Whether pause or blacklist powers are reported.'],['Sell route','Whether Jupiter finds a route quote. A quote is not proof of a transaction.'],['Market data','Liquidity and project links reported by DexScreener.'],['Dev history','Whether the provider flags the creator or deployer.']];
+$('gl').innerHTML=GL.map(function(g){return '<details><summary><span class="t">'+g[0]+'</span></summary><div class="d" style="margin-top:6px">'+g[1]+'</div></details>'}).join('');
+
+/* Supabase Auth through secure server-side cookies */
+var currentUser=null,sessionChecked=false,pendingEmail='',resendAt=0;
+async function authRequest(action,payload){
+  var r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},payload||{}))});
+  var j;try{j=await r.json()}catch(e){throw new Error('Authentication service is unavailable.')}
+  if(!r.ok)throw new Error((j&&j.error)||'Authentication failed.');
+  return j;
+}
+try{pendingEmail=sessionStorage.getItem('pc-pending-email')||''}catch(e){}
+async function refreshSession(){
+  if(sessionChecked)return currentUser;
+  sessionChecked=true;
+  try{var j=await authRequest('session',{});currentUser=j.user||null}catch(e){currentUser=null}
+  return currentUser;
+}
+function accountInitials(name){var p=String(name||'Proof Checker').trim().split(/\s+/);return((p[0]||'P')[0]+(p[1]||(p[0]||'C')[1]||'C')).toUpperCase()}
+async function renderProfile(){
+  if(!currentUser)return;
+  var profile=null,profileMsg=$('profileMsg');
+  profileMsg.classList.add('hide');
+  try{
+    var profileResponse=await fetch('/api/profile',{headers:{Accept:'application/json'}});
+    var profileData=await profileResponse.json();
+    if(!profileResponse.ok)throw new Error((profileData&&profileData.error)||'Profile information is temporarily unavailable.');
+    profile=profileData.profile;
+  }catch(e){profileMsg.textContent=e.message;profileMsg.classList.remove('hide')}
+  var meta=currentUser.user_metadata||{},name=(profile&&profile.full_name)||meta.full_name||'Proof Checker User';
+  var avatar=$('profileAvatar');
+  avatar.textContent=accountInitials(name);
+  if(profile&&profile.avatar_url){
+    try{
+      var photoUrl=new URL(profile.avatar_url);
+      if(photoUrl.protocol==='https:'){
+        var image=document.createElement('img');image.alt='';image.src=photoUrl.href;
+        image.onerror=function(){avatar.textContent=accountInitials(name)};
+        avatar.textContent='';avatar.appendChild(image);
+      }
+    }catch(e){}
+  }
+  $('profileName').textContent=name;
+  $('profileEmail').textContent=(profile&&profile.email)||currentUser.email||'';
+  var createdAt=(profile&&profile.created_at)||currentUser.created_at;
+  $('profileSince').textContent=createdAt?new Date(createdAt).toLocaleDateString():'';
+  $('accountNav').textContent='Profile';
+  try{
+    var r=await fetch('/api/scans',{headers:{Accept:'application/json'}});
+    var j=await r.json();if(!r.ok)throw new Error();
+    var scans=j.scans||[];$('profileScans').textContent=String(scans.length);
+    $('profileHistory').innerHTML=scans.length?scans.slice(0,10).map(function(x){return '<div class="dr"><span class="t">'+x.chain+'</span><span class="d" style="flex:1">'+x.address.slice(0,10)+'…'+x.address.slice(-6)+'</span><span class="d">'+new Date(x.created_at).toLocaleDateString()+'</span></div>'}).join(''):'No saved scans yet.';
+  }catch(e){$('profileHistory').textContent='Scan history is temporarily unavailable.'}
+}
+$('signInForm').onsubmit=async function(e){
+  e.preventDefault();var msg=$('signInMsg');msg.textContent='Signing in...';
+  try{var j=await authRequest('login',{email:$('signInEmail').value.trim(),password:$('signInPassword').value});currentUser=j.user;sessionChecked=true;msg.textContent='';location.hash='profile'}
+  catch(e){msg.textContent=e.message}
+};
+$('createAccountForm').onsubmit=async function(e){
+  e.preventDefault();var msg=$('createMsg');msg.textContent='Creating account...';
+  try{
+    var password=$('createPassword').value;
+    if(password!==$('confirmPassword').value)throw new Error('The passwords do not match.');
+    var j=await authRequest('signup',{name:$('createName').value.trim(),email:$('createEmail').value.trim(),password:password,password_confirmation:$('confirmPassword').value});
+    if(j.verification_required){pendingEmail=j.email;try{sessionStorage.setItem('pc-pending-email',pendingEmail)}catch(e){}$('verifyEmailText').textContent=pendingEmail;resendAt=Date.now()+60000;startResendTimer();location.hash='verify'}
+    else{currentUser=j.user;sessionChecked=true;location.hash='profile'}
+  }catch(e){msg.textContent=e.message}
+};
+$('verifyForm').onsubmit=async function(e){
+  e.preventDefault();var msg=$('verifyMsg');msg.textContent='Verifying...';
+  try{var j=await authRequest('verify',{email:pendingEmail,code:$('verifyCode').value.trim()});try{sessionStorage.removeItem('pc-pending-email')}catch(e){}pendingEmail='';currentUser=j.user;sessionChecked=true;msg.textContent='Email verified. Opening your dashboard...';setTimeout(function(){location.hash='profile'},500)}
+  catch(e){msg.textContent=e.message}
+};
+$('resendCode').onclick=async function(){
+  var now=Date.now();if(now<resendAt)return;
+  try{await authRequest('resend',{email:pendingEmail});resendAt=now+60000;$('verifyMsg').textContent='A new code was sent.';startResendTimer()}
+  catch(e){$('verifyMsg').textContent=e.message}
+};
+function startResendTimer(){
+  var el=$('resendTimer'),btn=$('resendCode');
+  function tick(){var n=Math.max(0,Math.ceil((resendAt-Date.now())/1000));btn.disabled=n>0;el.textContent=n?'You can request another code in '+n+' seconds.':'';if(n)setTimeout(tick,1000)}
+  tick();
+}
+$('resetRequestForm').onsubmit=async function(e){
+  e.preventDefault();var msg=$('resetRequestMsg');msg.textContent='Sending code...';
+  try{await authRequest('recover',{email:$('resetEmail').value.trim()});msg.textContent='If that email is registered, a reset code was sent.';$('resetPasswordForm').classList.remove('hide')}
+  catch(e){msg.textContent=e.message}
+};
+$('resetPasswordForm').onsubmit=async function(e){
+  e.preventDefault();var msg=$('resetPasswordMsg');msg.textContent='Updating password...';
+  try{var j=await authRequest('reset_password',{email:$('resetEmail').value.trim(),code:$('resetCode').value.trim(),password:$('resetPassword').value});currentUser=j.user;sessionChecked=true;msg.textContent='Password updated. Opening your dashboard...';setTimeout(function(){location.hash='profile'},500)}
+  catch(e){msg.textContent=e.message}
+};
+$('signOutBtn').onclick=async function(){
+  var msg=$('profileMsg');msg.classList.add('hide');
+  try{await authRequest('logout',{});currentUser=null;sessionChecked=true;location.hash='signin'}
+  catch(e){msg.textContent='Could not sign out. Please try again.';msg.classList.remove('hide')}
+};
+
+/* router */
+async function route(){
+  var h=location.hash.slice(1)||'home';
+  if(h.indexOf('r=')===0){loadShared(h);return}
+  if(!document.getElementById('p-'+h))h='home';
+  await refreshSession();
+  if(h==='profile'&&!currentUser){location.hash='signin';return}
+  if(h==='verify'&&!pendingEmail){location.hash='create-account';return}
+  if((h==='signin'||h==='create-account'||h==='verify'||h==='forgot')&&currentUser){location.hash='profile';return}
+  if(h==='verify')$('verifyEmailText').textContent=pendingEmail;
+  if(h==='report'&&!rep)h='scanner';
+  document.body.classList.toggle('auth-mode',h==='signin'||h==='create-account'||h==='verify'||h==='forgot');
+  $('accountNav').textContent=currentUser?'Profile':'Account';
+  document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('on',p.id==='p-'+h)});
+  document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.p===h||(h==='report'&&a.dataset.p==='scanner')||(h==='compare'&&a.dataset.p==='tools'))});
+  window.scrollTo(0,0);
+  if(h==='home')countUp();
+  if(h==='scanner')renderWL();
+  if(h==='profile')renderProfile();
+}
+document.querySelectorAll('nav a').forEach(function(a){a.onclick=function(){location.hash=a.dataset.p}});
+window.addEventListener('hashchange',route);
+
+/* hero canvas */
+(function(){
+  var c=$('cv'),x=c.getContext('2d'),N=[],W,H;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  function size(){W=c.width=c.offsetWidth;H=c.height=c.offsetHeight}
+  size();for(var i=0;i<26;i++)N.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4});
+  function col(){return getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#5b4bff'}
+  (function loop(){
+    if(location.hash===''||location.hash==='#home'){
+      x.clearRect(0,0,W,H);var k=col();
+      N.forEach(function(a){a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;
+        x.globalAlpha=.5;x.fillStyle=k;x.beginPath();x.arc(a.x,a.y,2,0,7);x.fill()});
+      for(var i=0;i<N.length;i++)for(var j=i+1;j<N.length;j++){var dx=N[i].x-N[j].x,dy=N[i].y-N[j].y,d=Math.sqrt(dx*dx+dy*dy);
+        if(d<90){x.globalAlpha=(1-d/90)*.3;x.strokeStyle=k;x.beginPath();x.moveTo(N[i].x,N[i].y);x.lineTo(N[j].x,N[j].y);x.stroke()}}
+    }
+    requestAnimationFrame(loop)})();
+  window.addEventListener('resize',size);
+})();
+
+/* count up */
+function countUp(){document.querySelectorAll('[data-n]').forEach(function(e){var t=+e.dataset.n,s=0,id=setInterval(function(){s++;e.textContent=Math.round(t*s/20);if(s>=20)clearInterval(id)},40)})}
+
+var hx='0123456789abcdef';
+function pick(s,n){var o='';for(var i=0;i<n;i++)o+=s[Math.floor(Math.random()*s.length)];return o}
+
+/* Real Base and Solana scanning */
+var STEPS=['Detecting chain','Reading contract data','Checking providers','Checking market data','Creating local fingerprint'];
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function scan(addr){
+  var c=PC.chain(addr),e=$('err');
+  if(!c){e.textContent='That doesn’t look like a Base (0x…) or Solana address.';e.classList.remove('hide');return}
+  e.classList.add('hide');
+  var ov=$('ov'),st=$('steps');ov.classList.remove('hide');
+  st.innerHTML=STEPS.map(function(s){return '<div>'+s+'</div>'}).join('');
+  for(var i=0;i<STEPS.length;i++){st.children[i].classList.add('on');await wait(450);st.children[i].classList.add('done')}
+  try{
+    rep=await PC.analyze(addr);rep.type='token';
+    anchored=await PC.sha(JSON.stringify(rep));
+    ov.classList.add('hide');$('shb').classList.add('hide');render();typeHash();setAnch();
+    $('res').textContent='';location.hash='report';saveScan()
+  }catch(err){
+    ov.classList.add('hide');e.textContent='Scan incomplete: '+err.message+' No result was fabricated.';e.classList.remove('hide')
+  }
+}
+function counts(){var n={ok:0,warn:0,risk:0};rep.findings.forEach(function(x){n[x.s]++});return n}
+function render(){
+  var n=counts(),tot=rep.findings.length;
+  $('rt').textContent='Token report';
+  $('rs').textContent=rep.addr.slice(0,8)+'…'+rep.addr.slice(-6);
+  $('rc').textContent=rep.chain;
+  var C=2*Math.PI*42,off=0,cols={risk:'var(--risk)',warn:'var(--warn)',ok:'var(--ok)'},h='';
+  ['risk','warn','ok'].forEach(function(k){var l=C*n[k]/tot;h+='<circle cx="50" cy="50" r="42" stroke="'+cols[k]+'" stroke-dasharray="0 '+C+'" stroke-dashoffset="'+(-off)+'" data-l="'+l+'" data-c="'+C+'"/>';off+=l});
+  $('dn').innerHTML=h;
+  requestAnimationFrame(function(){requestAnimationFrame(function(){document.querySelectorAll('#dn circle').forEach(function(ci){ci.setAttribute('stroke-dasharray',ci.dataset.l+' '+ci.dataset.c)})})});
+  $('leg').innerHTML='<div><b style="color:var(--risk)">'+n.risk+'</b> risk signals</div><div><b style="color:var(--warn)">'+n.warn+'</b> caution</div><div><b style="color:var(--ok)">'+n.ok+'</b> clear</div>';
+  $('list').innerHTML=rep.findings.map(function(x,i){return '<details style="animation-delay:'+(i*90)+'ms"><summary><span class="dot '+x.s+'"></span><span><span class="t">'+x.t+'</span><br><span class="d">'+x.d+'</span></span></summary><div class="ev">Evidence: '+x.e+'</div></details>'}).join('');
+  $('aiReportText').textContent='';
+  updWL();extras()
+}
+function typeHash(){var t='SHA-256: '+anchored,i=0,el=$('hash');el.textContent='';var id=setInterval(function(){i+=3;el.textContent=t.slice(0,i);if(i>=t.length)clearInterval(id)},16)}
+$('tam').onclick=function(){if(!rep)return;var x=rep.findings[0];x.s=x.s==='risk'?'ok':'risk';x.d='Edited after the fact';render();$('res').textContent='Report edited. Now tap Verify.';$('res').style.color='var(--mut)'};
+$('ver').onclick=async function(){if(!rep)return;var h=await PC.sha(JSON.stringify(rep)),r=$('res');
+  if(h===anchored){r.textContent='✓ Match: unchanged since the fingerprint was created.';r.style.color='var(--ok)'}else{r.textContent='✗ Mismatch: altered after the fingerprint was created.';r.style.color='var(--risk)'}};
+
+/* watchlist (local to this browser) */
+function getWL(){try{return JSON.parse(localStorage.getItem('pc-wl')||'[]')}catch(e){return[]}}
+function setWL(a){try{localStorage.setItem('pc-wl',JSON.stringify(a))}catch(e){}}
+function updWL(){var on=getWL().some(function(w){return w.a===rep.addr});$('wlb').textContent=on?'★ In watchlist':'☆ Add to watchlist'}
+$('wlb').onclick=function(){var w=getWL(),i=w.findIndex(function(x){return x.a===rep.addr});if(i>=0)w.splice(i,1);else w.unshift({a:rep.addr,m:rep.type});setWL(w.slice(0,8));updWL()};
+function renderWL(){var w=getWL(),box=$('wl');$('wlc').classList.toggle('hide',!w.length);box.textContent='';
+  w.forEach(function(x){var r=document.createElement('div');r.className='row';var a=document.createElement('span');a.textContent=x.a.slice(0,10)+'…'+x.a.slice(-6);var b=document.createElement('span');b.className='d';b.textContent='Rescan';r.appendChild(a);r.appendChild(b);r.onclick=function(){ $('addr').value=x.a;scan(x.a)};box.appendChild(r)})}
+
+/* scanner inputs */
+$('scan').onclick=function(){scan($('addr').value.trim())};
+$('addr').onkeydown=function(e){if(e.key==='Enter')$('scan').click()};
+document.querySelectorAll('.chip[data-a]').forEach(function(c){c.onclick=function(){$('addr').value=c.dataset.a==='b'?'0x833589fCD6eDb6E08f4c7C32D4f71b54bDa02913':'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';$('scan').click()}});
+
+/* AI assistant (provider credentials and calls remain server-side) */
+var CH=['What does liquidity lock mean?','How does the proof work?','Give me a feature idea','Is the Telegram bot free?'];
+function bubble(cls,t){var b=document.createElement('div');b.className='bub '+cls;b.style.whiteSpace='pre-line';b.textContent=t;$('msgs').appendChild(b);$('msgs').scrollTop=1e9;return b}
+AI=function(question,context){return PCAI.ask(question,context,$('aiProvider').value).then(function(r){return {text:r.text,by:r.by,model:r.model}})};$('fab').classList.remove('hide');
+$('fab').onclick=function(){$('chat').classList.remove('hide');$('fab').classList.add('hide');if(!$('msgs').children.length)bubble('bot','Hi! I can explain provider checks, unavailable data, and report fingerprints.')};
+$('cx').onclick=function(){$('chat').classList.add('hide');$('fab').classList.remove('hide')};
+$('cc').innerHTML=CH.map(function(c){return '<span class="chip">'+c+'</span>'}).join('');
+document.querySelectorAll('#cc .chip').forEach(function(c){c.onclick=function(){ask(c.textContent)}});
+$('cs').onclick=function(){ask($('ci').value)};
+$('ci').onkeydown=function(e){if(e.key==='Enter')ask($('ci').value)};
+async function ask(q,target){
+  q=(q||'').trim().slice(0,300);if(!q||!AI)return;if(busy){if(target)target.textContent='The assistant is answering another question. Please try again.';return}busy=true;if(target)target.textContent='Requesting AI interpretation...';$('ci').value='';
+  bubble('me',q);var out=bubble('bot','…');
+  var scanData=rep?{chain:rep.chain,address:rep.addr,findings:(rep.findings||[]).slice(0,16).map(function(f){return {status:String(f.s||'').slice(0,12),title:String(f.t||'').slice(0,120),summary:String(f.d||'').slice(0,200),evidence:String(f.e||'').slice(0,200)}})}:null;
+  var ctx=JSON.stringify({scanner_data:scanData,conversation:hist.slice(-4).map(function(h){return {role:h.r,text:String(h.t||'').slice(0,350)}})});
+  try{var r=await AI(q,ctx),display=r.text+'\n\n(AI interpretation via '+r.by+(r.model?' · '+r.model:'')+')';
+    out.textContent=display;hist.push({r:'User',t:q},{r:'Assistant',t:r.text});if(target)target.textContent=display}
+  catch(e){out.textContent=e&&e.message?e.message:'The assistant isn’t available right now.';if(target)target.textContent=out.textContent}
+  busy=false}
+$('aiInterpret').onclick=function(){if(!rep)return;ask('Interpret the current scanner findings.',$('aiReportText'))};
+
+/* Shared reports and real comparison */
+function link(){return location.href.split('#')[0]+'#r='+PC.enc({r:rep,h:anchored})}
+function extras(){$('sl').value=link();$('shm').textContent=''}
+function setAnch(){$('anch').textContent='Local SHA-256 fingerprint · not an onchain anchor · '+anchored.slice(0,12)+'…'}
+async function saveScan(){
+  if(!currentUser)return;
+  try{
+    var r=await fetch('/api/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:rep.addr,chain:rep.chain,report:rep,fingerprint:anchored})});
+    if(!r.ok)$('shm').textContent='The report is ready, but scan history could not be saved.'
+  }catch(e){$('shm').textContent='The report is ready, but scan history could not be saved.'}
+}
+function showPage(h){document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('on',p.id==='p-'+h)});document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.p==='scanner')});window.scrollTo(0,0)}
+async function loadShared(h){
+  try{
+    var p=PC.dec(h.slice(2));if(!p.r||!p.h||!PC.chain(p.r.addr))throw new Error();
+    rep=p.r;anchored=p.h;
+    var ok=(await PC.sha(JSON.stringify(rep)))===anchored;
+    render();typeHash();setAnch();$('res').textContent=ok?'✓ Fingerprint matches this shared report.':'✗ Fingerprint does NOT match. This report was changed.';$('res').style.color=ok?'var(--ok)':'var(--risk)';
+    $('shb').classList.remove('hide');showPage('report')
+  }catch(e){location.hash='home'}
+}
+var DL=null;
+DL={save:function(o){var b=new Blob([o.data],{type:'application/pdf'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return Promise.resolve({status:'saved'})}};
+$('cp').onclick=function(){var v=$('sl').value;function fb(){$('sl').select();try{document.execCommand('copy');$('shm').textContent='✓ Link copied.'}catch(e){$('shm').textContent='Select the link above and copy it.'}}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(function(){$('shm').textContent='✓ Link copied.'},fb)}else fb()};
+$('shr').onclick=function(){if(navigator.share){navigator.share({title:'Proof report',url:$('sl').value}).catch(function(){})}else $('cp').onclick()};
+function cl(t){return String(t).replace(/›/g,'>').replace(/…/g,'...').replace(/≈/g,'~').replace(/[^\x20-\x7E\xA0-\xFF]/g,'')}
+$('pdf').onclick=async function(){
+  if(!rep)return;var J=window.jspdf&&window.jspdf.jsPDF;
+  if(!J||!DL){$('shm').textContent='PDF download isn’t available in this view.';return}
+  var d=new J({unit:'pt',format:'a4'}),y=56,M=48;
+  function ln(t,sz,b){d.setFontSize(sz);d.setFont('helvetica',b?'bold':'normal');d.splitTextToSize(cl(t),500).forEach(function(p){if(y>790){d.addPage();y=56}d.text(p,M,y);y+=sz+5})}
+  ln('Proof Report',22,true);ln('Token on '+rep.chain,10);ln('Address: '+rep.addr,9);ln('Generated: '+new Date(rep.ts).toISOString(),9);y+=8;
+  rep.findings.forEach(function(x){var tg=x.s==='risk'?'RISK':x.s==='warn'?'CAUTION':'CLEAR';ln('['+tg+'] '+x.t+': '+x.d,11,true);ln('Evidence: '+x.e,9);y+=4});
+  y+=6;ln('Fingerprint (SHA-256):',10,true);ln(anchored,9);ln('Local report fingerprint. Not an onchain anchor. Verify at: '+link(),9);ln('Signals only. Not financial advice.',9);
+  try{await DL.save({filename:'proof-report-'+rep.addr.slice(0,8)+'.pdf',data:d.output('arraybuffer')});$('shm').textContent='✓ PDF ready.'}
+  catch(e){$('shm').textContent=e&&e.code==='declined'?'Download cancelled.':'Couldn’t save the PDF here.'}
+};
+$('cs1').onclick=function(){$('c1').value='0x833589fCD6eDb6E08f4c7C32D4f71b54bDa02913';$('c2').value='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';$('cb').click()};
+$('cb').onclick=async function(){var a=$('c1').value.trim(),b=$('c2').value.trim(),e=$('cerr');
+  if(!PC.chain(a)||!PC.chain(b)){e.textContent='Enter two valid Base or Solana addresses.';e.classList.remove('hide');return}e.classList.add('hide');
+  $('cout').innerHTML='<div class="d">Loading real provider checks...</div>';$('cout').classList.remove('hide');
+  var results=await Promise.allSettled([PC.analyze(a),PC.analyze(b)]);
+  if(results[0].status==='rejected'||results[1].status==='rejected'){e.textContent='Comparison incomplete: '+(results[0].status==='rejected'?results[0].reason.message:results[1].reason.message);e.classList.remove('hide');return}
+  var A=results[0].value.findings,B=results[1].value.findings,ti=[];
+  A.concat(B).forEach(function(x){if(ti.indexOf(x.t)<0)ti.push(x.t)});
+  function cnt(F,k){return F.filter(function(x){return x.s===k}).length}
+  function sm(F){return '<div class="cl"><b style="color:var(--risk)">'+cnt(F,'risk')+'</b> risk · <b style="color:var(--warn)">'+cnt(F,'warn')+'</b> caution · <b style="color:var(--ok)">'+cnt(F,'ok')+'</b> clear</div>'}
+  function cell(F,t){var x=F.filter(function(y){return y.t===t})[0];return x?'<div class="cl"><span class="dot '+x.s+'"></span>'+x.d+'</div>':'<div class="cl">—</div>'}
+  var h='<div class="cmp"><div class="hd">Coin A · '+PC.chain(a)+'<br><span class="d">'+a.slice(0,6)+'…'+a.slice(-4)+'</span></div><div class="hd">Coin B · '+PC.chain(b)+'<br><span class="d">'+b.slice(0,6)+'…'+b.slice(-4)+'</span></div>'+sm(A)+sm(B);
+  ti.forEach(function(t){h+='<div class="ttl">'+t+'</div>'+cell(A,t)+cell(B,t)});
+  h+='</div><div class="d" style="margin-top:10px">Signals only, not a recommendation. A comparison can’t tell you which coin will do better.</div>';
+  $('cout').innerHTML=h;$('cout').classList.remove('hide')};
+document.querySelectorAll('.tl').forEach(function(c){c.onclick=function(){location.hash=c.dataset.g}});
+(function(){
+  var sp=$('splash'),seen=false,h=location.hash.slice(1);
+  try{seen=sessionStorage.getItem('pc-splash')==='1'}catch(e){}
+  if(seen||(h&&h!=='home')){sp.remove();return}
+  try{sessionStorage.setItem('pc-splash','1')}catch(e){}
+  var el=$('sh'),n=0,fin=false;
+  var id=setInterval(function(){n++;el.textContent=n<18?'SHA-256: '+pick(hx,40)+'…':'✓ Sealed and verifiable'},80);
+  function done(){if(fin)return;fin=true;clearInterval(id);sp.classList.add('out');setTimeout(function(){sp.remove()},520)}
+  sp.onclick=done;setTimeout(done,2200);
+})();
+route();
+</script>
+</body>
+</html>
